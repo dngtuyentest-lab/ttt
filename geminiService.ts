@@ -2,8 +2,9 @@
 import { GoogleGenAI } from "@google/genai";
 import { WritingState } from "./types";
 
+// Always use new GoogleGenAI({ apiKey: process.env.API_KEY }) right before calling the API.
 export const generateParagraph = async (data: WritingState): Promise<string> => {
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY || "" });
+  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
   
   const gradeInstruction = data.grade === '3' 
     ? 'Học sinh lớp 3: Ngôn ngữ đơn giản, gần gũi, tập trung vào kể và tả cơ bản.' 
@@ -38,6 +39,50 @@ export const generateParagraph = async (data: WritingState): Promise<string> => 
     return response.text || "Cô chưa nghĩ ra đoạn văn này, em thử lại nhé!";
   } catch (error) {
     console.error("Gemini Error:", error);
-    throw new Error("Không thể kết nối với cô giáo AI. Em kiểm tra lại mạng nhé!");
+    throw error;
+  }
+};
+
+// Always use new GoogleGenAI({ apiKey: process.env.API_KEY }) right before calling the API.
+export const generateObjectIllustration = async (data: WritingState): Promise<string> => {
+  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  
+  const prompt = `A clean, high-quality, friendly 3D illustration of a ${data.objectType} named "${data.objectName}". 
+  The object features: 
+  - Color: ${data.color}
+  - Appearance: ${data.appearance}
+  - Special details: ${data.structure}
+  Style: Cute, vibrant, textbook-style illustration for kids, soft lighting, white background, high resolution.`;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash-image',
+      contents: {
+        parts: [{ text: prompt }],
+      },
+      config: {
+        imageConfig: {
+          aspectRatio: "1:1"
+        },
+      },
+    });
+
+    let imageUrl = '';
+    const parts = response.candidates?.[0]?.content?.parts;
+    if (parts) {
+      for (const part of parts) {
+        // Find the image part, do not assume it is the first part.
+        if (part.inlineData) {
+          imageUrl = `data:image/png;base64,${part.inlineData.data}`;
+          break;
+        }
+      }
+    }
+    
+    if (!imageUrl) throw new Error("Could not extract image data");
+    return imageUrl;
+  } catch (error) {
+    console.error("Image Generation Error:", error);
+    throw error;
   }
 };
